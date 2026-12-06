@@ -1032,6 +1032,33 @@ body {
   margin-bottom: 12px;
 }
 
+.back-to-top-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.btn-back-to-top {
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-card);
+  color: var(--green-deep);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  min-height: 42px;
+  padding: 10px 24px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.btn-back-to-top:hover {
+  background: var(--bg-soft);
+  border-color: var(--green-light);
+  transform: translateY(-2px);
+}
+
 .app-footer {
   text-align: center;
   margin-top: 28px;

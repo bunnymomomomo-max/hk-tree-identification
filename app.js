@@ -1290,6 +1290,8 @@
   document.addEventListener('click', (e) => {
     if (e.target && e.target.closest && e.target.closest('#btn-clear-search')) {
       clearContentsSearch();
+    } else if (e.target && e.target.closest && e.target.closest('#btn-back-to-top')) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   });
 
