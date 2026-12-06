@@ -102,6 +102,7 @@
     contentsCount: document.getElementById('contents-count'),
     contentsSub: document.getElementById('contents-sub'),
     contentsSearch: document.getElementById('contents-search'),
+    contentsSearchStatus: document.getElementById('contents-search-status'),
     btnClearSearch: document.getElementById('btn-clear-search'),
     contentsModePills: document.querySelectorAll('.contents-mode-pills .pill'),
 
@@ -1024,18 +1025,25 @@
 
   function clearContentsSearch() {
     contentsSearchQuery = '';
-    if (el.contentsSearch) {
-      el.contentsSearch.value = '';
-      el.contentsSearch.focus();
+    const inputEl = document.getElementById('contents-search');
+    if (inputEl) {
+      inputEl.value = '';
+      inputEl.focus();
     }
     renderContentsPage();
   }
 
   function renderContentsPage() {
     if (!el.contentsList) return;
+    const inputEl = document.getElementById('contents-search');
+    if (inputEl && inputEl.value !== contentsSearchQuery) {
+      contentsSearchQuery = inputEl.value;
+    }
+
     const trimmedQ = contentsSearchQuery.trim();
-    if (el.btnClearSearch) {
-      el.btnClearSearch.classList.toggle('hidden', !trimmedQ);
+    const clearBtnEl = document.getElementById('btn-clear-search');
+    if (clearBtnEl) {
+      clearBtnEl.classList.toggle('hidden', !trimmedQ);
     }
 
     const filteredTrees = filterContentsTrees(trees);
@@ -1045,6 +1053,16 @@
       el.contentsCount.textContent = trimmedQ
         ? `符合 ${sortedAll.length} / ${trees.length} 種`
         : `共 ${sortedAll.length} 種`;
+    }
+
+    if (el.contentsSearchStatus) {
+      if (trimmedQ) {
+        el.contentsSearchStatus.textContent = `🔍 搜尋「${trimmedQ}」：共找到 ${sortedAll.length} 種樹木`;
+        el.contentsSearchStatus.classList.remove('hidden');
+      } else {
+        el.contentsSearchStatus.textContent = '';
+        el.contentsSearchStatus.classList.add('hidden');
+      }
     }
 
     const subMap = {
@@ -1101,6 +1119,25 @@
           months.forEach((m) => byMonth[m].push(tree));
         }
       });
+
+      // 搜尋時若目前停留的月份無符合結果，自動切到第一個有符合結果的月份
+      if (trimmedQ) {
+        const curList = selectedFloweringMonth === 'missing' ? missingList : (byMonth[selectedFloweringMonth] || []);
+        if (curList.length === 0) {
+          let firstHit = null;
+          for (let m = 1; m <= 12; m++) {
+            if (byMonth[m].length > 0) {
+              firstHit = m;
+              break;
+            }
+          }
+          if (firstHit !== null) {
+            selectedFloweringMonth = firstHit;
+          } else if (missingList.length > 0) {
+            selectedFloweringMonth = 'missing';
+          }
+        }
+      }
 
       const bar = document.createElement('div');
       bar.className = 'month-pills';
@@ -1241,16 +1278,20 @@
   el.tabContents.addEventListener('click', () => switchMode('contents'));
   el.tabQuiz.addEventListener('click', () => switchMode('quiz'));
 
-  if (el.contentsSearch) {
-    el.contentsSearch.addEventListener('input', (e) => {
-      contentsSearchQuery = e.target.value;
-      renderContentsPage();
-    });
-  }
-
-  if (el.btnClearSearch) {
-    el.btnClearSearch.addEventListener('click', clearContentsSearch);
-  }
+  // 搜尋列採用事件委派並支援中文輸入法（compositionend）與 search 清除事件，避免 DOM 移動後失效
+  const handleContentsSearchEvent = (e) => {
+    if (!e.target || e.target.id !== 'contents-search') return;
+    contentsSearchQuery = e.target.value;
+    renderContentsPage();
+  };
+  document.addEventListener('input', handleContentsSearchEvent);
+  document.addEventListener('compositionend', handleContentsSearchEvent);
+  document.addEventListener('search', handleContentsSearchEvent);
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('#btn-clear-search')) {
+      clearContentsSearch();
+    }
+  });
 
   el.contentsModePills.forEach((pill) => {
     pill.addEventListener('click', () => {
