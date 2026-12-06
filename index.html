@@ -197,11 +197,24 @@
     <main id="view-contents" class="view-section">
       <section class="contents-card" aria-label="樹木卡目錄">
         <div class="contents-header">
-          <div>
+          <div class="contents-title-row">
             <h2>樹木卡目錄（Contents）</h2>
-            <p id="contents-sub" class="contents-sub">依學名字母順序（A → Z）排列，點選樹種可直接跳轉至對應樹木卡</p>
+            <span id="contents-count" class="family-pill">共 99 種</span>
           </div>
-          <span id="contents-count" class="family-pill">共 53 種</span>
+
+          <div class="contents-search-bar" role="search" aria-label="搜尋樹木目錄">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input
+              type="search"
+              id="contents-search"
+              class="contents-search-input"
+              placeholder="搜尋中文名、英文名、學名或科名（如 桑科、ficus、var.）..."
+              autocomplete="off"
+            />
+            <button id="btn-clear-search" class="btn-clear-search hidden" type="button" aria-label="清除搜尋">✕ 清除</button>
+          </div>
+
+          <p id="contents-sub" class="contents-sub">依學名字母順序（A → Z）排列，點選樹種可直接跳轉至對應樹木卡</p>
         </div>
 
         <div class="contents-mode-pills" role="group" aria-label="目錄分類方式">

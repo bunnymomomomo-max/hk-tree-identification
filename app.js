@@ -73,6 +73,7 @@
   let state = loadState();
   let currentMode = 'flashcard';
   let contentsMode = 'az'; // 'az' | 'family' | 'status' | 'flowering'
+  let contentsSearchQuery = '';
   let selectedFloweringMonth = 1; // 1..12 or 'missing'
   let currentFilter = 'all';
   let deck = [...trees];
@@ -100,6 +101,8 @@
     contentsList: document.getElementById('contents-list'),
     contentsCount: document.getElementById('contents-count'),
     contentsSub: document.getElementById('contents-sub'),
+    contentsSearch: document.getElementById('contents-search'),
+    btnClearSearch: document.getElementById('btn-clear-search'),
     contentsModePills: document.querySelectorAll('.contents-mode-pills .pill'),
 
     masterySummary: document.getElementById('mastery-summary'),
@@ -1010,12 +1013,38 @@
     return btn;
   }
 
+  function filterContentsTrees(list) {
+    const q = contentsSearchQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((tree) => {
+      const fields = [tree.zhName, tree.enName, tree.scientificName, tree.family];
+      return fields.some((f) => (f || '').toLowerCase().includes(q));
+    });
+  }
+
+  function clearContentsSearch() {
+    contentsSearchQuery = '';
+    if (el.contentsSearch) {
+      el.contentsSearch.value = '';
+      el.contentsSearch.focus();
+    }
+    renderContentsPage();
+  }
+
   function renderContentsPage() {
     if (!el.contentsList) return;
-    const sortedAll = sortByScientificName(trees);
+    const trimmedQ = contentsSearchQuery.trim();
+    if (el.btnClearSearch) {
+      el.btnClearSearch.classList.toggle('hidden', !trimmedQ);
+    }
+
+    const filteredTrees = filterContentsTrees(trees);
+    const sortedAll = sortByScientificName(filteredTrees);
 
     if (el.contentsCount) {
-      el.contentsCount.textContent = `共 ${sortedAll.length} 種`;
+      el.contentsCount.textContent = trimmedQ
+        ? `符合 ${sortedAll.length} / ${trees.length} 種`
+        : `共 ${sortedAll.length} 種`;
     }
 
     const subMap = {
@@ -1029,6 +1058,27 @@
     }
 
     el.contentsList.innerHTML = '';
+
+    if (sortedAll.length === 0) {
+      const emptyBox = document.createElement('div');
+      emptyBox.className = 'contents-empty';
+      const msg = document.createElement('p');
+      msg.textContent = trimmedQ
+        ? `找不到符合「${trimmedQ}」的樹種（可試著搜尋中文名、英文名、學名或科名）。`
+        : '目前沒有可顯示的樹種。';
+      emptyBox.appendChild(msg);
+
+      if (trimmedQ) {
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'btn-primary';
+        clearBtn.textContent = '清除搜尋';
+        clearBtn.addEventListener('click', clearContentsSearch);
+        emptyBox.appendChild(clearBtn);
+      }
+      el.contentsList.appendChild(emptyBox);
+      return;
+    }
 
     if (contentsMode === 'az') {
       const grid = document.createElement('div');
@@ -1190,6 +1240,17 @@
   el.tabFlashcard.addEventListener('click', () => switchMode('flashcard'));
   el.tabContents.addEventListener('click', () => switchMode('contents'));
   el.tabQuiz.addEventListener('click', () => switchMode('quiz'));
+
+  if (el.contentsSearch) {
+    el.contentsSearch.addEventListener('input', (e) => {
+      contentsSearchQuery = e.target.value;
+      renderContentsPage();
+    });
+  }
+
+  if (el.btnClearSearch) {
+    el.btnClearSearch.addEventListener('click', clearContentsSearch);
+  }
 
   el.contentsModePills.forEach((pill) => {
     pill.addEventListener('click', () => {
