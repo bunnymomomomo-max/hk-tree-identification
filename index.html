@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>香港常見樹木辨識 · HK Tree Identification</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- 頂部導覽與進度 -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="18" cy="18" r="18" fill="#E3EFE5"/>
+            <path d="M18 7C13.5 11.5 11 16 11 20.5C11 24.4 14.1 27.5 18 27.5C21.9 27.5 25 24.4 25 20.5C25 16 22.5 11.5 18 7Z" fill="#3B7A57"/>
+            <path d="M18 12V29.5" stroke="#F4F8F4" stroke-width="2" stroke-linecap="round"/>
+            <path d="M18 18.5L21.8 15.5" stroke="#F4F8F4" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M18 21.5L14.2 18.5" stroke="#F4F8F4" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>香港常見樹木辨識</h1>
+          <p class="subtitle">HK Tree Identification</p>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" aria-label="學習模式切換">
+        <button id="tab-contents" class="mode-tab" type="button" data-mode="contents">
+          樹木卡目錄
+        </button>
+        <button id="tab-flashcard" class="mode-tab active" type="button" data-mode="flashcard">
+          樹木卡學習
+        </button>
+        <button id="tab-quiz" class="mode-tab" type="button" data-mode="quiz">
+          四選一測驗
+        </button>
+      </nav>
+    </header>
+
+    <!-- 全站共用測試預覽提示（所有模式／目錄皆可見） -->
+    <div class="preview-notice" role="status">
+      <span class="preview-notice-icon" aria-hidden="true">ℹ️</span>
+      <p>測試預覽版: 本網站目前處於測試階段，頁面顯示之資訊僅供參考。</p>
+    </div>
+
+    <!-- 整體掌握進度條 -->
+    <section class="progress-banner" aria-label="學習進度統計">
+      <div class="progress-info">
+        <span class="progress-label">整體掌握度</span>
+        <span id="mastery-summary" class="progress-numbers">已掌握 0 / 16 種</span>
+      </div>
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="16" aria-valuenow="0" id="progress-bar-track">
+        <div id="progress-bar-fill" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <button id="btn-reset-progress" class="btn-ghost-danger" type="button" title="重設所有學習與測驗紀錄">
+        重設進度
+      </button>
+    </section>
+
+    <!-- 抽認卡模式 -->
+    <main id="view-flashcard" class="view-section active">
+      <div class="toolbar">
+        <div class="filter-pills" role="group" aria-label="篩選樹木狀態">
+          <button class="pill active" type="button" data-filter="all">全部 <span id="count-all">16</span></button>
+          <button class="pill" type="button" data-filter="unseen">未學習 <span id="count-unseen">16</span></button>
+          <button class="pill" type="button" data-filter="review">需複習 <span id="count-review">0</span></button>
+          <button class="pill" type="button" data-filter="mastered">已掌握 <span id="count-mastered">0</span></button>
+        </div>
+
+        <div class="toolbar-actions">
+          <label class="toggle-chip" for="toggle-blind">
+            <input type="checkbox" id="toggle-blind" />
+            <span>隱藏名稱</span>
+          </label>
+          <button id="btn-shuffle" class="btn-soft" type="button">
+            隨機洗牌
+          </button>
+        </div>
+      </div>
+
+      <!-- 空狀態提示（當某個篩選條件沒有樹木時顯示） -->
+      <div id="flashcard-empty" class="empty-state hidden">
+        <div class="empty-emoji" aria-hidden="true">🌿</div>
+        <h2 id="empty-title">目前沒有符合此分類的樹木</h2>
+        <p id="empty-desc">試試切換其他篩選條件，或重設學習進度吧！</p>
+        <button id="btn-show-all" class="btn-primary" type="button">顯示全部樹木</button>
+      </div>
+
+      <!-- 3D 翻轉卡片區 -->
+      <div id="flashcard-stage" class="flashcard-stage">
+        <div id="flashcard" class="flashcard" tabindex="0" role="button" aria-label="點擊翻轉樹木卡片">
+          <!-- 正面 -->
+          <div class="card-face card-front">
+            <div class="card-top-badges">
+              <span id="card-status-badge" class="status-badge unseen">未學習</span>
+              <span id="card-index-badge" class="index-badge">1 / 16</span>
+            </div>
+
+            <div id="card-photo-carousel" class="card-photo-carousel">
+              <div id="card-photo-strip" class="card-photo-strip" aria-label="樹木照片橫向滑動檢視"></div>
+              <button id="btn-photo-zoom" class="btn-photo-zoom" type="button" aria-label="放大檢視目前照片" title="放大檢視（或雙擊照片）">🔍 放大</button>
+              <span id="card-photo-counter" class="photo-counter">1 / 1</span>
+              <button id="btn-photo-prev" class="photo-arrow prev" type="button" aria-label="上一張照片">‹</button>
+              <button id="btn-photo-next" class="photo-arrow next" type="button" aria-label="下一張照片">›</button>
+              <div id="card-photo-dots" class="photo-dots" role="tablist" aria-label="照片切換圓點"></div>
+            </div>
+
+            <div class="card-front-info">
+              <div id="card-name-group">
+                <h2 id="card-zh-name" class="tree-zh">細葉榕</h2>
+                <p id="card-en-name" class="tree-en">Chinese Banyan</p>
+                <p class="tree-sci"><em id="card-sci-name" class="scientific-name">Ficus microcarpa</em></p>
+              </div>
+              <div id="card-blind-hint" class="blind-hint hidden">
+                <p class="blind-title">名稱已隱藏</p>
+                <p class="blind-sub">觀察葉片與樹形，點擊卡片揭曉答案</p>
+              </div>
+            </div>
+
+            <div class="flip-prompt">點擊卡片或按 Space 翻面查看特徵 ↻</div>
+          </div>
+
+          <!-- 背面 -->
+          <div class="card-face card-back">
+            <div class="back-header">
+              <div>
+                <h2 id="back-zh-name" class="tree-zh">細葉榕</h2>
+                <p class="back-names">
+                  <span id="back-en-name">Chinese Banyan</span> ·
+                  <em id="back-sci-name" class="scientific-name">Ficus microcarpa</em>
+                </p>
+              </div>
+              <span id="back-family" class="family-pill">桑科 Moraceae</span>
+            </div>
+
+            <div class="back-details">
+              <div class="traits-grid">
+                <div class="detail-box" id="box-leaf">
+                  <h3>🍃 葉</h3>
+                  <p id="back-leaf"></p>
+                </div>
+                <div class="detail-box" id="box-stem">
+                  <h3>🪵 莖</h3>
+                  <p id="back-stem"></p>
+                </div>
+                <div class="detail-box" id="box-flower">
+                  <h3>🌸 花</h3>
+                  <p id="back-flower"></p>
+                </div>
+                <div class="detail-box" id="box-fruit">
+                  <h3>🍒 果</h3>
+                  <p id="back-fruit"></p>
+                </div>
+                <div class="detail-box span-full" id="box-flowering-period">
+                  <h3>📅 花期</h3>
+                  <p id="back-flowering-period"></p>
+                </div>
+              </div>
+              <div class="detail-box tip-box">
+                <h3>💡 香港辨識小貼士</h3>
+                <p id="back-hk-tip"></p>
+              </div>
+              <div class="detail-box">
+                <h3>🔗 發展局來源分頁</h3>
+                <p><a id="back-subpage-url" href="#" target="_blank" rel="noopener noreferrer"></a></p>
+              </div>
+            </div>
+
+            <div class="flip-prompt">點擊卡片或按 Space 翻回正面 ↺</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 卡片導覽與掌握度標記 -->
+      <div id="flashcard-controls" class="flashcard-controls">
+        <div class="nav-group">
+          <button id="btn-prev" class="btn-soft" type="button" aria-label="上一張">← 上一張</button>
+          <span class="kbd-hint">方向鍵 ← / → 切換</span>
+          <button id="btn-next" class="btn-soft" type="button" aria-label="下一張">下一張 →</button>
+        </div>
+
+        <div class="mark-group">
+          <button id="btn-mark-review" class="btn-review" type="button">需要複習</button>
+          <button id="btn-mark-mastered" class="btn-mastered" type="button">已掌握 ✓</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 樹木卡目錄頁（依學名 / 科名 / 本地分布狀態） -->
+    <main id="view-contents" class="view-section">
+      <section class="contents-card" aria-label="樹木卡目錄">
+        <div class="contents-header">
+          <div>
+            <h2>樹木卡目錄（Contents）</h2>
+            <p id="contents-sub" class="contents-sub">依學名字母順序（A → Z）排列，點選樹種可直接跳轉至對應樹木卡</p>
+          </div>
+          <span id="contents-count" class="family-pill">共 53 種</span>
+        </div>
+
+        <div class="contents-mode-pills" role="group" aria-label="目錄分類方式">
+          <button class="pill active" type="button" data-cmode="az">依學名 A–Z</button>
+          <button class="pill" type="button" data-cmode="family">依科名分類</button>
+          <button class="pill" type="button" data-cmode="status">依原生物種/ 外來物種分類</button>
+          <button class="pill" type="button" data-cmode="flowering">依花期（1月–12月）</button>
+        </div>
+
+        <div id="contents-list" class="contents-container" role="list"></div>
+      </section>
+    </main>
+
+    <!-- 四選一測驗模式 -->
+    <main id="view-quiz" class="view-section">
+      <div class="quiz-top">
+        <div class="quiz-type-pills" role="group" aria-label="測驗題型">
+          <button class="pill active" type="button" data-qtype="guess-name">看特徵猜樹名</button>
+          <button class="pill" type="button" data-qtype="guess-feature">看樹名選特徵</button>
+        </div>
+
+        <div class="score-board">
+          <div class="score-chip">
+            <span class="score-label">得分</span>
+            <strong id="quiz-score">0</strong>
+          </div>
+          <div class="score-chip">
+            <span class="score-label">答對率</span>
+            <strong id="quiz-accuracy">0%</strong>
+          </div>
+          <div class="score-chip streak">
+            <span class="score-label">連勝</span>
+            <strong id="quiz-streak">0</strong>
+          </div>
+          <div class="score-chip best">
+            <span class="score-label">最高連勝</span>
+            <strong id="quiz-best-streak">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <section class="quiz-card">
+        <div class="quiz-question-area">
+          <span id="quiz-badge" class="quiz-badge">看特徵猜樹名</span>
+          <div id="quiz-prompt-box" class="quiz-prompt-box"></div>
+        </div>
+
+        <div id="quiz-options" class="quiz-options" role="group" aria-label="測驗選項"></div>
+
+        <div id="quiz-feedback" class="quiz-feedback hidden">
+          <div class="feedback-header">
+            <strong id="feedback-result"></strong>
+            <span id="feedback-tree-title"></span>
+          </div>
+          <p id="feedback-tip"></p>
+          <button id="btn-next-question" class="btn-primary" type="button">下一題 →</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>資料來源：香港特別行政區政府發展局綠化、園境及樹木管理組</p>
+    </footer>
+  </div>
+
+  <!-- 照片放大檢視視窗（100% 離線） -->
+  <div id="photo-zoom-modal" class="zoom-modal hidden" role="dialog" aria-modal="true" aria-label="照片放大檢視">
+    <div class="zoom-toolbar">
+      <div class="zoom-title-group">
+        <strong id="zoom-tree-name">細葉榕</strong>
+        <span id="zoom-photo-index" class="zoom-meta">1 / 5</span>
+      </div>
+      <div class="zoom-controls">
+        <button id="btn-zoom-out" class="zoom-btn" type="button" aria-label="縮小">－</button>
+        <span id="zoom-level-text" class="zoom-level">100%</span>
+        <button id="btn-zoom-in" class="zoom-btn" type="button" aria-label="放大">＋</button>
+        <button id="btn-zoom-reset" class="zoom-btn zoom-btn-text" type="button">重設</button>
+        <button id="btn-zoom-close" class="zoom-btn zoom-btn-close" type="button" aria-label="關閉放大檢視">✕ 關閉</button>
+      </div>
+    </div>
+    <div id="zoom-viewport" class="zoom-viewport">
+      <img id="zoom-img" src="" alt="" draggable="false" />
+    </div>
+    <p class="zoom-hint">滾動滑鼠滾輪或雙擊照片可縮放；放大後可拖曳移動照片，按 Esc 關閉</p>
+  </div>
+
+  <script src="trees-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
