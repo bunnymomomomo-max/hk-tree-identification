@@ -190,7 +190,9 @@
     btnZoomIn: document.getElementById('btn-zoom-in'),
     btnZoomOut: document.getElementById('btn-zoom-out'),
     btnZoomReset: document.getElementById('btn-zoom-reset'),
-    btnZoomClose: document.getElementById('btn-zoom-close')
+    btnZoomClose: document.getElementById('btn-zoom-close'),
+    btnZoomPrev: document.getElementById('btn-zoom-prev'),
+    btnZoomNext: document.getElementById('btn-zoom-next')
   };
 
   function escapeHtml(str) {
@@ -243,6 +245,13 @@
   let isZoomDragging = false;
   let zoomDragStartX = 0;
   let zoomDragStartY = 0;
+  let zoomImages = [];
+  let zoomIndex = 0;
+  let zoomAlt = '放大照片';
+  let zoomOnIndexChange = null;
+  let zoomSwipeStartX = null;
+  let zoomSwipeStartY = null;
+  let zoomSuppressBackdropClose = false;
 
   function applyZoomTransform() {
     el.zoomImg.style.transform = `translate(${zoomPanX}px, ${zoomPanY}px) scale(${zoomScale})`;
@@ -269,11 +278,38 @@
     applyZoomTransform();
   }
 
-  function openZoomWithImage({ src, titleHtml, indexLabel, alt }) {
+  function renderZoomPhoto() {
     resetZoom();
+    const total = zoomImages.length || 1;
+    const safeIdx = Math.max(0, Math.min(zoomIndex, total - 1));
+    zoomIndex = safeIdx;
+    const src = zoomImages[safeIdx] || PLACEHOLDER_SVG;
+
+    el.zoomPhotoIndex.textContent = `${safeIdx + 1} / ${total}`;
+    attachSafeImage(el.zoomImg, src, zoomAlt, null);
+
+    const hasMulti = total > 1;
+    if (el.btnZoomPrev) el.btnZoomPrev.classList.toggle('hidden', !hasMulti);
+    if (el.btnZoomNext) el.btnZoomNext.classList.toggle('hidden', !hasMulti);
+  }
+
+  function stepZoomPhoto(delta) {
+    if (zoomImages.length <= 1) return;
+    zoomIndex = (zoomIndex + delta + zoomImages.length) % zoomImages.length;
+    renderZoomPhoto();
+    if (typeof zoomOnIndexChange === 'function') {
+      zoomOnIndexChange(zoomIndex);
+    }
+  }
+
+  function openZoomGallery({ images, index = 0, titleHtml, alt, onIndexChange = null }) {
+    zoomImages = Array.isArray(images) && images.length > 0 ? images : [PLACEHOLDER_SVG];
+    zoomIndex = index;
+    zoomAlt = alt || '放大照片';
+    zoomOnIndexChange = onIndexChange;
+
     el.zoomTreeName.innerHTML = titleHtml;
-    el.zoomPhotoIndex.textContent = indexLabel;
-    attachSafeImage(el.zoomImg, src, alt || '放大照片', null);
+    renderZoomPhoto();
     el.photoZoomModal.classList.remove('hidden');
   }
 
@@ -281,16 +317,18 @@
     if (deck.length === 0) return;
     const tree = deck[currentIndex];
     const imgs = getTreeImages(tree);
-    const src = imgs[currentPhotoIndex] || imgs[0] || PLACEHOLDER_SVG;
     const titleHtml = isBlindMode
       ? '樹木照片檢視'
       : `${tree.zhName}（${formatScientificNameHtml(tree.scientificName)}）`;
 
-    openZoomWithImage({
-      src,
+    openZoomGallery({
+      images: imgs,
+      index: currentPhotoIndex,
       titleHtml,
-      indexLabel: `${currentPhotoIndex + 1} / ${imgs.length}`,
-      alt: isBlindMode ? '樹木放大照片' : `${tree.zhName} 放大照片`
+      alt: isBlindMode ? '樹木放大照片' : `${tree.zhName} 放大照片`,
+      onIndexChange: (newIdx) => {
+        scrollToPhoto(newIdx);
+      }
     });
   }
 
@@ -790,15 +828,18 @@
       };
 
       const openQuizZoom = () => {
-        const src = imgs[quizPhotoIdx] || PLACEHOLDER_SVG;
         const titleHtml = questionAnswered
           ? `${target.zhName}（${formatScientificNameHtml(target.scientificName)}）`
           : '測驗提示照片（作答後揭曉）';
-        openZoomWithImage({
-          src,
+        openZoomGallery({
+          images: imgs,
+          index: quizPhotoIdx,
           titleHtml,
-          indexLabel: `${quizPhotoIdx + 1} / ${imgs.length}`,
-          alt: '測驗提示照片'
+          alt: '測驗提示照片',
+          onIndexChange: (newIdx) => {
+            quizPhotoIdx = newIdx;
+            updateQuizPhoto();
+          }
         });
       };
 
@@ -1361,12 +1402,28 @@
     { passive: true }
   );
 
-  // 放大燈箱控制（+、-、重設、關閉、滾輪、雙擊與拖曳）
+  // 放大燈箱控制（+、-、重設、關閉、左右切換、滾輪、雙擊、縮放拖曳與未縮放水平滑動切圖）
   el.btnZoomIn.addEventListener('click', () => setZoomScale(zoomScale + 0.35));
   el.btnZoomOut.addEventListener('click', () => setZoomScale(zoomScale - 0.35));
   el.btnZoomReset.addEventListener('click', resetZoom);
   el.btnZoomClose.addEventListener('click', closeZoomModal);
+  if (el.btnZoomPrev) {
+    el.btnZoomPrev.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stepZoomPhoto(-1);
+    });
+  }
+  if (el.btnZoomNext) {
+    el.btnZoomNext.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stepZoomPhoto(1);
+    });
+  }
   el.photoZoomModal.addEventListener('click', (e) => {
+    if (zoomSuppressBackdropClose) {
+      zoomSuppressBackdropClose = false;
+      return;
+    }
     if (e.target === el.photoZoomModal || e.target === el.zoomViewport) {
       closeZoomModal();
     }
@@ -1388,27 +1445,49 @@
       setZoomScale(2);
     }
   });
-  el.zoomImg.addEventListener('pointerdown', (e) => {
-    if (zoomScale <= 1) return;
-    isZoomDragging = true;
-    zoomDragStartX = e.clientX - zoomPanX;
-    zoomDragStartY = e.clientY - zoomPanY;
-    el.zoomViewport.classList.add('is-dragging');
-    el.zoomImg.setPointerCapture(e.pointerId);
+  el.zoomViewport.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.zoom-nav-btn')) return;
+    if (zoomScale > 1) {
+      isZoomDragging = true;
+      zoomDragStartX = e.clientX - zoomPanX;
+      zoomDragStartY = e.clientY - zoomPanY;
+      el.zoomViewport.classList.add('is-dragging');
+      el.zoomViewport.setPointerCapture(e.pointerId);
+    } else {
+      zoomSwipeStartX = e.clientX;
+      zoomSwipeStartY = e.clientY;
+    }
   });
-  el.zoomImg.addEventListener('pointermove', (e) => {
+  el.zoomViewport.addEventListener('pointermove', (e) => {
     if (!isZoomDragging) return;
     zoomPanX = e.clientX - zoomDragStartX;
     zoomPanY = e.clientY - zoomDragStartY;
     applyZoomTransform();
   });
-  const stopZoomDrag = () => {
-    if (!isZoomDragging) return;
-    isZoomDragging = false;
-    el.zoomViewport.classList.remove('is-dragging');
+  const handleZoomPointerEnd = (e) => {
+    if (isZoomDragging) {
+      isZoomDragging = false;
+      el.zoomViewport.classList.remove('is-dragging');
+      return;
+    }
+    if (zoomSwipeStartX !== null && zoomSwipeStartY !== null) {
+      const dx = e.clientX - zoomSwipeStartX;
+      const dy = e.clientY - zoomSwipeStartY;
+      zoomSwipeStartX = null;
+      zoomSwipeStartY = null;
+      if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy)) {
+        zoomSuppressBackdropClose = true;
+        stepZoomPhoto(dx < 0 ? 1 : -1);
+      }
+    }
   };
-  el.zoomImg.addEventListener('pointerup', stopZoomDrag);
-  el.zoomImg.addEventListener('pointercancel', stopZoomDrag);
+  el.zoomViewport.addEventListener('pointerup', handleZoomPointerEnd);
+  el.zoomViewport.addEventListener('pointercancel', () => {
+    isZoomDragging = false;
+    zoomSwipeStartX = null;
+    zoomSwipeStartY = null;
+    el.zoomViewport.classList.remove('is-dragging');
+  });
 
   el.flashcard.addEventListener('click', (e) => {
     if (e.target.closest('#card-photo-carousel')) return;
@@ -1470,6 +1549,12 @@
       if (e.code === 'Escape') {
         e.preventDefault();
         closeZoomModal();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        stepZoomPhoto(-1);
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        stepZoomPhoto(1);
       }
       return;
     }
