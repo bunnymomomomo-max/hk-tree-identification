@@ -189,6 +189,33 @@
     btnZoomClose: document.getElementById('btn-zoom-close')
   };
 
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatScientificNameHtml(name) {
+    const raw = (name || '').trim();
+    if (!raw) return '未提供學名';
+    const parts = raw.split(/(\b(?:var\.|subsp\.|ssp\.|f\.)|\s×\s)/i);
+    return parts
+      .filter((p) => p !== '')
+      .map((part) => {
+        const trimmed = part.trim();
+        if (!trimmed) return part;
+        if (/^(?:var\.|subsp\.|ssp\.|f\.)$/i.test(trimmed) || trimmed === '×') {
+          return `<span class="sci-rank">${escapeHtml(part)}</span>`;
+        }
+        const lead = part.match(/^\s*/)[0];
+        const trail = part.match(/\s*$/)[0];
+        return `${lead}<i class="scientific-name">${escapeHtml(trimmed)}</i>${trail}`;
+      })
+      .join('');
+  }
+
   function getStatus(treeId) {
     return state.statuses[treeId] || 'unseen';
   }
@@ -253,7 +280,7 @@
     const src = imgs[currentPhotoIndex] || imgs[0] || PLACEHOLDER_SVG;
     const titleHtml = isBlindMode
       ? '樹木照片檢視'
-      : `${tree.zhName}（<em class="scientific-name">${tree.scientificName}</em>）`;
+      : `${tree.zhName}（${formatScientificNameHtml(tree.scientificName)}）`;
 
     openZoomWithImage({
       src,
@@ -451,7 +478,7 @@
     // 正面名稱 / 盲測模式
     el.cardZhName.textContent = tree.zhName;
     el.cardEnName.textContent = tree.enName;
-    el.cardSciName.textContent = tree.scientificName;
+    el.cardSciName.innerHTML = formatScientificNameHtml(tree.scientificName);
     if (isBlindMode) {
       el.cardNameGroup.classList.add('hidden');
       el.cardBlindHint.classList.remove('hidden');
@@ -463,7 +490,7 @@
     // 背面資料
     el.backZhName.textContent = tree.zhName;
     el.backEnName.textContent = tree.enName;
-    el.backSciName.textContent = tree.scientificName;
+    el.backSciName.innerHTML = formatScientificNameHtml(tree.scientificName);
     el.backFamily.textContent = tree.family;
     const setTrait = (boxEl, textEl, val) => {
       const content = val && val.trim() ? val : '不詳';
@@ -761,7 +788,7 @@
       const openQuizZoom = () => {
         const src = imgs[quizPhotoIdx] || PLACEHOLDER_SVG;
         const titleHtml = questionAnswered
-          ? `${target.zhName}（<em class="scientific-name">${target.scientificName}</em>）`
+          ? `${target.zhName}（${formatScientificNameHtml(target.scientificName)}）`
           : '測驗提示照片（作答後揭曉）';
         openZoomWithImage({
           src,
@@ -796,7 +823,7 @@
         btn.dataset.id = opt.id;
         btn.innerHTML = `
           <span class="opt-title">${opt.zhName}</span>
-          <span class="opt-sub">${opt.enName} · <em class="scientific-name">${opt.scientificName}</em></span>
+          <span class="opt-sub">${opt.enName} · ${formatScientificNameHtml(opt.scientificName)}</span>
         `;
         btn.addEventListener('click', () => handleAnswer(opt.id, btn));
         el.quizOptions.appendChild(btn);
@@ -805,7 +832,7 @@
       el.quizBadge.textContent = '看樹名選特徵';
       el.quizPromptBox.innerHTML = `
         <h2 class="quiz-tree-title">${target.zhName}</h2>
-        <p class="quiz-tree-sub">${target.enName} · <em class="scientific-name">${target.scientificName}</em>（${target.family}）</p>
+        <p class="quiz-tree-sub">${target.enName} · ${formatScientificNameHtml(target.scientificName)}（${target.family}）</p>
       `;
 
       options.forEach((opt) => {
@@ -856,7 +883,7 @@
     el.quizFeedback.classList.remove('hidden');
     el.quizFeedback.classList.toggle('is-correct', isCorrect);
     el.feedbackResult.textContent = isCorrect ? '🎉 答對了！' : '🌿 再接再厲！';
-    el.feedbackTreeTitle.innerHTML = `正確答案：${target.zhName}（<em class="scientific-name">${target.scientificName}</em>）`;
+    el.feedbackTreeTitle.innerHTML = `正確答案：${target.zhName}（${formatScientificNameHtml(target.scientificName)}）`;
     el.feedbackTip.textContent = `💡 香港辨識小貼士：${target.hkTip}`;
   }
 
@@ -935,9 +962,9 @@
     const main = document.createElement('span');
     main.className = 'contents-item-main';
 
-    const sci = document.createElement('i');
-    sci.className = 'scientific-name';
-    sci.textContent = tree.scientificName || '未提供學名';
+    const sci = document.createElement('span');
+    sci.className = 'contents-sci';
+    sci.innerHTML = formatScientificNameHtml(tree.scientificName);
 
     const zh = document.createElement('span');
     zh.className = 'contents-zh';

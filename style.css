@@ -615,13 +615,17 @@ body {
 
 .tree-sci {
   font-size: 0.92rem;
-  font-style: italic;
+  font-style: normal;
   color: var(--green-primary);
   margin-top: 2px;
 }
 
 .scientific-name {
   font-style: italic;
+}
+
+.sci-rank {
+  font-style: normal;
 }
 
 .blind-title {
@@ -1181,6 +1185,7 @@ body {
   min-width: 0;
 }
 
+.contents-sci,
 .contents-item .scientific-name {
   font-size: 0.96rem;
   font-weight: 600;
