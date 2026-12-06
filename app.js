@@ -82,6 +82,8 @@
 
   // 測驗狀態
   let quizType = 'guess-name'; // 'guess-name' | 'guess-feature'
+  let quizQueue = [];
+  let lastQuizTreeId = null;
   let currentQuestion = null;
   let questionAnswered = false;
 
@@ -525,16 +527,78 @@
     el.quizBestStreak.textContent = String(bestStreak);
   }
 
+  function getUniqueTrees() {
+    const seen = new Set();
+    return trees.filter((t) => {
+      if (!t || !t.id || seen.has(t.id)) return false;
+      seen.add(t.id);
+      return true;
+    });
+  }
+
+  function resetQuizQueue() {
+    const unique = getUniqueTrees();
+    if (unique.length === 0) {
+      quizQueue = [];
+      return;
+    }
+    quizQueue = shuffleArray(unique);
+    // 若新的一輪第一題剛好與上一輪最後一題相同，將其調換至隊尾避免連續重複
+    if (quizQueue.length > 1 && lastQuizTreeId && quizQueue[0].id === lastQuizTreeId) {
+      const first = quizQueue.shift();
+      quizQueue.push(first);
+    }
+  }
+
+  function buildQuizOptions(target) {
+    const pool = shuffleArray(getUniqueTrees());
+    const seenIds = new Set([target.id]);
+    const seenLabels = new Set([
+      quizType === 'guess-feature'
+        ? (target.leaf || '').trim()
+        : (target.zhName || '').trim()
+    ]);
+
+    const distractors = [];
+    for (const candidate of pool) {
+      if (distractors.length >= 3) break;
+      if (seenIds.has(candidate.id)) continue;
+      const label =
+        quizType === 'guess-feature'
+          ? (candidate.leaf || '').trim()
+          : (candidate.zhName || '').trim();
+      if (label && seenLabels.has(label)) continue;
+      seenIds.add(candidate.id);
+      if (label) seenLabels.add(label);
+      distractors.push(candidate);
+    }
+
+    // 若去重文字後不足 3 個（極端情況），以不同 ID 補足 3 個
+    if (distractors.length < 3) {
+      for (const candidate of pool) {
+        if (distractors.length >= 3) break;
+        if (seenIds.has(candidate.id)) continue;
+        seenIds.add(candidate.id);
+        distractors.push(candidate);
+      }
+    }
+
+    return shuffleArray([target, ...distractors]);
+  }
+
   function generateQuestion() {
-    if (trees.length < 4) return;
+    const uniqueTrees = getUniqueTrees();
+    if (uniqueTrees.length < 4) return;
     questionAnswered = false;
     el.quizFeedback.classList.add('hidden');
     el.quizFeedback.classList.remove('is-correct');
 
-    const shuffled = shuffleArray(trees);
-    const target = shuffled[0];
-    const distractors = shuffled.slice(1, 4);
-    const options = shuffleArray([target, ...distractors]);
+    if (quizQueue.length === 0) {
+      resetQuizQueue();
+    }
+    const target = quizQueue.shift();
+    lastQuizTreeId = target.id;
+    const options = buildQuizOptions(target);
 
     currentQuestion = { target, options };
     el.quizOptions.innerHTML = '';
@@ -1110,6 +1174,7 @@
       el.quizTypePills.forEach((p) => p.classList.remove('active'));
       pill.classList.add('active');
       quizType = pill.dataset.qtype;
+      resetQuizQueue();
       generateQuestion();
     });
   });
@@ -1122,6 +1187,7 @@
     saveState();
     updateScoreBoardUI();
     applyFilter();
+    resetQuizQueue();
     if (currentMode === 'contents') {
       renderContentsPage();
     } else if (currentMode === 'quiz') {
