@@ -243,6 +243,17 @@
         </div>
       </div>
 
+      <!-- 測驗分類篩選列 -->
+      <div class="quiz-filter-bar" aria-label="測驗出題分類篩選">
+        <div class="quiz-category-pills" role="group" aria-label="出題範圍">
+          <button class="pill active" type="button" data-qcat="all">所有樹木</button>
+          <button class="pill" type="button" data-qcat="family">科別</button>
+          <button class="pill" type="button" data-qcat="flowering">花期</button>
+        </div>
+        <select id="quiz-subfilter" class="quiz-subfilter hidden" aria-label="選擇指定科別或花期"></select>
+        <span id="quiz-pool-count" class="quiz-pool-count">題庫：99 種</span>
+      </div>
+
       <section class="quiz-card">
         <div class="quiz-question-area">
           <span id="quiz-badge" class="quiz-badge">看特徵猜樹名</span>

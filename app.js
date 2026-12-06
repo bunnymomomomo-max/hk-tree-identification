@@ -82,6 +82,8 @@
 
   // 測驗狀態
   let quizType = 'guess-name'; // 'guess-name' | 'guess-feature'
+  let quizCategory = 'all'; // 'all' | 'family' | 'flowering'
+  let quizSubFilter = ''; // family name or month '1'..'12' | 'missing'
   let quizQueue = [];
   let lastQuizTreeId = null;
   let currentQuestion = null;
@@ -159,6 +161,9 @@
     btnMarkMastered: document.getElementById('btn-mark-mastered'),
 
     quizTypePills: document.querySelectorAll('.quiz-type-pills .pill'),
+    quizCategoryPills: document.querySelectorAll('.quiz-category-pills .pill'),
+    quizSubfilter: document.getElementById('quiz-subfilter'),
+    quizPoolCount: document.getElementById('quiz-pool-count'),
     quizScore: document.getElementById('quiz-score'),
     quizAccuracy: document.getElementById('quiz-accuracy'),
     quizStreak: document.getElementById('quiz-streak'),
@@ -519,12 +524,24 @@
 
   // ===== 測驗模式 =====
   function updateScoreBoardUI() {
-    const { answered, correct, streak, bestStreak } = state.quiz;
+    const answered = Number(state.quiz.answered) || 0;
+    const correct = Number(state.quiz.correct) || 0;
+    const streak = Number(state.quiz.streak) || 0;
+    const bestStreak = Number(state.quiz.bestStreak) || 0;
     const acc = answered > 0 ? Math.round((correct / answered) * 100) : 0;
     el.quizScore.textContent = `${correct} / ${answered}`;
     el.quizAccuracy.textContent = `${acc}%`;
     el.quizStreak.textContent = String(streak);
     el.quizBestStreak.textContent = String(bestStreak);
+  }
+
+  function resetCurrentQuizRound() {
+    state.quiz.answered = 0;
+    state.quiz.correct = 0;
+    state.quiz.streak = 0;
+    saveState();
+    updateScoreBoardUI();
+    resetQuizQueue();
   }
 
   function getUniqueTrees() {
@@ -536,13 +553,104 @@
     });
   }
 
-  function resetQuizQueue() {
+  function getQuizPool() {
     const unique = getUniqueTrees();
-    if (unique.length === 0) {
+    if (quizCategory === 'family' && quizSubFilter) {
+      return unique.filter((t) => {
+        const fam = t.family && t.family.trim() ? t.family.trim() : '不詳';
+        return fam === quizSubFilter;
+      });
+    }
+    if (quizCategory === 'flowering' && quizSubFilter) {
+      if (quizSubFilter === 'missing') {
+        return unique.filter((t) => parseFloweringMonths(t.floweringPeriod).length === 0);
+      }
+      const targetMonth = Number(quizSubFilter);
+      return unique.filter((t) => parseFloweringMonths(t.floweringPeriod).includes(targetMonth));
+    }
+    return unique;
+  }
+
+  function populateQuizSubfilter() {
+    if (!el.quizSubfilter) return;
+    const unique = getUniqueTrees();
+    el.quizSubfilter.innerHTML = '';
+
+    if (quizCategory === 'all') {
+      quizSubFilter = '';
+      el.quizSubfilter.classList.add('hidden');
+      return;
+    }
+
+    if (quizCategory === 'family') {
+      const counts = new Map();
+      unique.forEach((t) => {
+        const fam = t.family && t.family.trim() ? t.family.trim() : '不詳';
+        counts.set(fam, (counts.get(fam) || 0) + 1);
+      });
+      const families = [...counts.keys()].sort((a, b) => {
+        if (a === '不詳') return 1;
+        if (b === '不詳') return -1;
+        return a.localeCompare(b, 'zh-Hant');
+      });
+      families.forEach((fam) => {
+        const opt = document.createElement('option');
+        opt.value = fam;
+        opt.textContent = `${fam}（${counts.get(fam)} 種）`;
+        el.quizSubfilter.appendChild(opt);
+      });
+      if (!families.includes(quizSubFilter)) {
+        quizSubFilter = families[0] || '';
+      }
+      el.quizSubfilter.value = quizSubFilter;
+      el.quizSubfilter.classList.remove('hidden');
+      return;
+    }
+
+    if (quizCategory === 'flowering') {
+      const monthCounts = {};
+      for (let m = 1; m <= 12; m++) monthCounts[m] = 0;
+      let missingCount = 0;
+      unique.forEach((t) => {
+        const ms = parseFloweringMonths(t.floweringPeriod);
+        if (ms.length === 0) missingCount++;
+        else ms.forEach((m) => { monthCounts[m]++; });
+      });
+
+      const validValues = [];
+      for (let m = 1; m <= 12; m++) {
+        const opt = document.createElement('option');
+        opt.value = String(m);
+        opt.textContent = `${m}月開花（${monthCounts[m]} 種）`;
+        el.quizSubfilter.appendChild(opt);
+        if (monthCounts[m] > 0) validValues.push(String(m));
+      }
+      if (missingCount > 0) {
+        const opt = document.createElement('option');
+        opt.value = 'missing';
+        opt.textContent = `花期不詳（${missingCount} 種）`;
+        el.quizSubfilter.appendChild(opt);
+        validValues.push('missing');
+      }
+
+      if (!validValues.includes(quizSubFilter)) {
+        quizSubFilter = validValues[0] || '1';
+      }
+      el.quizSubfilter.value = quizSubFilter;
+      el.quizSubfilter.classList.remove('hidden');
+    }
+  }
+
+  function resetQuizQueue() {
+    const pool = getQuizPool();
+    if (el.quizPoolCount) {
+      el.quizPoolCount.textContent = `題庫：${pool.length} 種`;
+    }
+    if (pool.length === 0) {
       quizQueue = [];
       return;
     }
-    quizQueue = shuffleArray(unique);
+    quizQueue = shuffleArray(pool);
     // 若新的一輪第一題剛好與上一輪最後一題相同，將其調換至隊尾避免連續重複
     if (quizQueue.length > 1 && lastQuizTreeId && quizQueue[0].id === lastQuizTreeId) {
       const first = quizQueue.shift();
@@ -592,6 +700,17 @@
     questionAnswered = false;
     el.quizFeedback.classList.add('hidden');
     el.quizFeedback.classList.remove('is-correct');
+
+    const pool = getQuizPool();
+    if (el.quizPoolCount) {
+      el.quizPoolCount.textContent = `題庫：${pool.length} 種`;
+    }
+    if (pool.length === 0) {
+      currentQuestion = null;
+      el.quizOptions.innerHTML = '';
+      el.quizPromptBox.innerHTML = '<p class="contents-sub">目前所選分類沒有符合的樹種，請切換其他科別、月份或「所有樹木」。</p>';
+      return;
+    }
 
     if (quizQueue.length === 0) {
       resetQuizQueue();
@@ -1178,6 +1297,25 @@
       generateQuestion();
     });
   });
+
+  el.quizCategoryPills.forEach((pill) => {
+    pill.addEventListener('click', () => {
+      el.quizCategoryPills.forEach((p) => p.classList.remove('active'));
+      pill.classList.add('active');
+      quizCategory = pill.dataset.qcat;
+      populateQuizSubfilter();
+      resetCurrentQuizRound();
+      generateQuestion();
+    });
+  });
+
+  if (el.quizSubfilter) {
+    el.quizSubfilter.addEventListener('change', (e) => {
+      quizSubFilter = e.target.value;
+      resetCurrentQuizRound();
+      generateQuestion();
+    });
+  }
 
   el.btnNextQuestion.addEventListener('click', generateQuestion);
 
